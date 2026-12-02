@@ -11,12 +11,14 @@ export function Account({
   logout,
   busy,
   error,
+  demoEnabled = false,
   children,
 }: {
   user: PublicUser;
   logout: () => void;
   busy: boolean;
   error: string;
+  demoEnabled?: boolean;
   children?: ReactNode;
 }) {
   const health = useApiHealth();
@@ -73,6 +75,14 @@ export function Account({
         fixedDetail ? 'ticket-detail-content' : 'page-content space-y-6'
       }
     >
+      {demoEnabled && (
+        <p className="info-note text-xs" role="note">
+          Este ambiente é público e compartilhado. Utilize apenas informações
+          fictícias. Os dados poderão ser alterados por outros visitantes ou
+          restaurados periodicamente. Não envie arquivos pessoais ou
+          confidenciais.
+        </p>
+      )}
       {children ?? (
         <>
           <PageHeading

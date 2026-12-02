@@ -11,12 +11,14 @@ export function RealLogin({
   onRegistered,
   message = '',
   notice = '',
+  demoEnabled = false,
 }: {
   register?: boolean;
   onLogin: (user: PublicUser) => void;
   onRegistered: () => void;
   message?: string;
   notice?: string;
+  demoEnabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [show, setShow] = useState(false),
@@ -70,6 +72,22 @@ export function RealLogin({
       }
     }
   }
+  async function enterDemo(role: 'REQUESTER' | 'TECHNICIAN' | 'ADMIN') {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      onLogin(await authClient.demoLogin(role));
+    } catch (error) {
+      setError(
+        error instanceof AuthError
+          ? error.message
+          : 'Não foi possível iniciar a demonstração.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="login-page">
       <header className="login-top">
@@ -91,6 +109,13 @@ export function RealLogin({
             Sua conta, protegida. Entre para acessar a área autenticada do
             HelpDesk.
           </p>
+          {demoEnabled && (
+            <p className="text-sm">
+              Este ambiente é público e compartilhado. Utilize apenas
+              informações fictícias. Os dados poderão ser alterados por outros
+              visitantes ou restaurados periodicamente.
+            </p>
+          )}
           <div className="login-security">
             <Icon name="check" />
             <p>
@@ -197,14 +222,37 @@ export function RealLogin({
               </p>
             )}
           </form>
-          <a
-            className="text-button mt-5"
-            href={register ? '#/login' : '#/register'}
-          >
-            {register
-              ? 'Já tenho conta · entrar'
-              : 'Sou solicitante · criar conta'}
-          </a>
+          {demoEnabled && !register && (
+            <div className="mt-5 grid gap-2" aria-label="Acesso demonstrativo">
+              {(
+                [
+                  ['REQUESTER', 'Acessar como solicitante'],
+                  ['TECHNICIAN', 'Acessar como técnico'],
+                  ['ADMIN', 'Acessar como administrador'],
+                ] as const
+              ).map(([role, label]) => (
+                <button
+                  key={role}
+                  type="button"
+                  className="button-secondary w-full justify-center"
+                  disabled={busy}
+                  onClick={() => void enterDemo(role)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!demoEnabled && (
+            <a
+              className="text-button mt-5"
+              href={register ? '#/login' : '#/register'}
+            >
+              {register
+                ? 'Já tenho conta · entrar'
+                : 'Sou solicitante · criar conta'}
+            </a>
+          )}
           <p className="mt-5 text-xs text-slate-500">
             Recuperação de acesso por e-mail ainda não está disponível.
           </p>

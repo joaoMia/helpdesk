@@ -18,6 +18,17 @@ export function conversationRoutes(
     ...g.permission('tickets.read'),
     conversationStream(auth, service),
   );
+  r.get(
+    '/:id/conversation/revision',
+    ...g.permission('tickets.read'),
+    async (req, res) =>
+      res.json({
+        revision: await service.revision(
+          auth.http.identity(req),
+          req.params.id,
+        ),
+      }),
+  );
   r.delete(
     '/:id/attachments/:fileId/draft',
     ...g.permission('tickets.comment'),

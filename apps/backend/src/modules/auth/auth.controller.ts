@@ -12,6 +12,11 @@ export function authController(
     http.issue(res, result, true);
     res.json({ user: result.user });
   };
+  const demo: RequestHandler = async (req, res) => {
+    const result = await service.demoLogin(req.body?.role);
+    http.issue(res, result, true);
+    res.json({ user: result.user });
+  };
   const refresh: RequestHandler = async (req, res) => {
     try {
       const result = await service.refresh(http.read(req, http.names.refresh));
@@ -38,5 +43,5 @@ export function authController(
     http.clear(res);
     res.status(204).end();
   };
-  return { register, login, refresh, logout, me, changePassword };
+  return { register, login, demo, refresh, logout, me, changePassword };
 }

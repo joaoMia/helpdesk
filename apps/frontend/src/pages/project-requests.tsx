@@ -27,11 +27,13 @@ export function ProjectRequests({
   user,
   id,
   onExpired,
+  demoEnabled = false,
   compact = false,
 }: {
   user: PublicUser;
   id?: string;
   onExpired: () => void;
+  demoEnabled?: boolean;
   compact?: boolean;
 }) {
   if (compact) return <ProjectDashboard user={user} onExpired={onExpired} />;
@@ -40,6 +42,7 @@ export function ProjectRequests({
       key={user.id + id}
       id={id}
       user={user}
+      demoEnabled={demoEnabled}
       onExpired={onExpired}
     />
   ) : (
@@ -935,6 +938,7 @@ const sidebarViewport = '(min-width: 1024px) and (min-height: 640px)';
 export function ProjectDetailActions({
   workflow: w,
   user,
+  demoEnabled = false,
   busy,
   onEdit,
   onAction,
@@ -943,6 +947,7 @@ export function ProjectDetailActions({
 }: {
   workflow: ProjectWorkflow;
   user: Pick<PublicUser, 'id' | 'role'>;
+  demoEnabled?: boolean;
   busy: boolean;
   onEdit: () => void;
   onAction: (action: Action) => void;
@@ -1078,7 +1083,7 @@ export function ProjectDetailActions({
             Descartar rascunho
           </button>
         )}
-        {w.permissions.cancel && (
+        {!demoEnabled && w.permissions.cancel && (
           <button
             className={
               canDiscard ? 'button-secondary' : 'button-secondary col-span-full'
@@ -1088,7 +1093,7 @@ export function ProjectDetailActions({
             Cancelar projeto
           </button>
         )}
-        {canOperateProject && w.permissions.retire && (
+        {!demoEnabled && canOperateProject && w.permissions.retire && (
           <button
             className="button-secondary col-span-full"
             disabled={busy}
@@ -1169,10 +1174,12 @@ export function ProjectSummary({ workflow: w }: { workflow: ProjectWorkflow }) {
 function ProjectDetail({
   id,
   user,
+  demoEnabled,
   onExpired,
 }: {
   id: string;
   user: PublicUser;
+  demoEnabled: boolean;
   onExpired: () => void;
 }) {
   const [w, setW] = useState<ProjectWorkflow | null>(null),
@@ -1437,6 +1444,7 @@ function ProjectDetail({
       <ProjectDetailActions
         workflow={w}
         user={user}
+        demoEnabled={demoEnabled}
         busy={busy}
         onEdit={() => {
           pending.current = null;

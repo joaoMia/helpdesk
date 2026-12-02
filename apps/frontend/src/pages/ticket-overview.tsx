@@ -19,10 +19,12 @@ import { date, statusLabels, priorityLabels } from '../lib/presentation';
 
 export function TicketOverview({
   admin = false,
+  demoEnabled = false,
   user,
   onExpired,
 }: {
   admin?: boolean;
+  demoEnabled?: boolean;
   user?: PublicUser;
   onExpired: () => void;
 }) {
@@ -254,7 +256,7 @@ export function TicketOverview({
                         </span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {(admin || t.canRetire) && (
+                        {!demoEnabled && (admin || t.canRetire) && (
                           <RemoveRecordButton
                             kind="ticket"
                             id={t.id}
@@ -358,7 +360,7 @@ export function TicketOverview({
                           {date(t.createdAt)}
                         </td>
                         <td>
-                          {(admin || t.canRetire) && (
+                          {!demoEnabled && (admin || t.canRetire) && (
                             <RemoveRecordButton
                               kind="ticket"
                               id={t.id}

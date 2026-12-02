@@ -17,6 +17,8 @@ import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import type { TicketApiService } from './modules/tickets/ticket-api.service.js';
 import { ticketRoutes } from './modules/tickets/ticket.routes.js';
 import type { AdministrationService } from './modules/administration/administration.service.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { demoGuard } from './modules/demo/demo-guard.js';
 import { administrationRoutes } from './modules/administration/administration.routes.js';
 
 export function createApp(
@@ -29,9 +31,11 @@ export function createApp(
   conversation?: ConversationService,
   lifecycle?: LifecycleService,
   projects?: ProjectService,
+  db?: PrismaClient,
 ) {
   const app = express();
   app.disable('x-powered-by');
+  if (process.env.VERCEL === '1') app.set('trust proxy', 1);
   app.use((_request, response, next) => {
     response.locals.requestId = randomUUID();
     response.setHeader('X-Request-Id', response.locals.requestId);
@@ -49,6 +53,7 @@ export function createApp(
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok', service: 'helpdesk-api' });
   });
+  if (auth && db) app.use(demoGuard(auth, db));
 
   if (auth) app.use('/auth', auth.router);
   if (auth && projects) app.use('/projects', projectRoutes(auth, projects));

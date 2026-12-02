@@ -7,7 +7,7 @@ export function createDatabase(connectionString: string, schema = 'public') {
   const adapter = new PrismaPg(
     {
       connectionString,
-      max: 4,
+      max: process.env.VERCEL === '1' ? 1 : 4,
       connectionTimeoutMillis: 5000,
       idleTimeoutMillis: 10000,
       options: `-c search_path=${schema},pg_catalog`,

@@ -12,6 +12,12 @@ export function projectConversationStream(
   service: Pick<ProjectConversationService, 'revision'>,
 ): RequestHandler {
   return async (req, res) => {
+    if (process.env.VERCEL === '1')
+      throw new ApplicationError(
+        'STREAM_UNAVAILABLE',
+        404,
+        'Atualização em tempo real indisponível nesta hospedagem.',
+      );
     if (Object.keys(req.query).length)
       throw new ApplicationError(
         'INVALID_INPUT',

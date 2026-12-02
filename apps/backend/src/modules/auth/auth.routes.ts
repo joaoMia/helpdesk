@@ -5,6 +5,7 @@ import { ApplicationError } from '../../shared/errors.js';
 import type { AuthService } from './auth.service.js';
 import { authHttp } from './auth.http.js';
 import { authController } from './auth.controller.js';
+import { loadEnvironment } from '../../config/env.js';
 
 export function authRuntime(service: AuthService) {
   const http = authHttp(service.config, service);
@@ -39,6 +40,11 @@ export function authRuntime(service: AuthService) {
     });
   router.use(http.origin, http.corsPolicy, http.protect);
   router.get('/csrf', limit(120, 60000), http.csrfToken);
+  router.get('/demo-config', (_req, res) =>
+    res.json({ enabled: loadEnvironment().DEMO_MODE === 'true' }),
+  );
+  if (loadEnvironment().DEMO_MODE === 'true')
+    router.post('/demo', limit(10, 15 * 60000), controller.demo);
   router.post('/register', limit(5, 15 * 60000), controller.register);
   router.post(
     '/login',

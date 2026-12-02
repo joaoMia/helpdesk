@@ -46,6 +46,13 @@ export function AuthEntry() {
     [notice, setNotice] = useState(''),
     [message, setMessage] = useState('');
   const [createdTicket, setCreatedTicket] = useState('');
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  useEffect(() => {
+    void authClient
+      .demoEnabled()
+      .then(setDemoEnabled)
+      .catch(() => setDemoEnabled(false));
+  }, []);
   const ticketPage =
     user?.role === 'REQUESTER' ? requesterTicketPage(path) : undefined;
   const assignedPage =
@@ -200,6 +207,7 @@ export function AuthEntry() {
         }}
         busy={busy}
         error={message}
+        demoEnabled={demoEnabled}
       >
         {['ADMIN', 'TECHNICIAN', 'REQUESTER'].includes(user.role) &&
         isProjectRequestPath(path) ? (
@@ -207,6 +215,7 @@ export function AuthEntry() {
             <ProjectRequests
               key={user.id + ':' + (path.split('/')[3] ?? 'list')}
               user={user}
+              demoEnabled={demoEnabled}
               id={path.split('/')[3]}
               onExpired={profileExpired}
             />
@@ -223,29 +232,40 @@ export function AuthEntry() {
         ) : (user.role === 'REQUESTER' && path === '#/requester/perfil') ||
           (user.role === 'TECHNICIAN' && path === '#/technician/perfil') ||
           (user.role === 'ADMIN' && path === '#/admin/perfil') ? (
-          <Profile
-            initialUser={user}
-            onExpired={profileExpired}
-            onUpdated={(value, reauthenticate) => {
-              epoch.current++;
-              if (reauthenticate) {
-                setUser(null);
-                setMessage(
-                  'E-mail atualizado e sessões encerradas. Entre com o novo e-mail.',
-                );
-                window.location.hash = '#/login';
-              } else setUser(value);
-            }}
-          />
+          <fieldset disabled={demoEnabled} className="contents">
+            <Profile
+              initialUser={user}
+              onExpired={profileExpired}
+              onUpdated={(value, reauthenticate) => {
+                epoch.current++;
+                if (reauthenticate) {
+                  setUser(null);
+                  setMessage(
+                    'E-mail atualizado e sessões encerradas. Entre com o novo e-mail.',
+                  );
+                  window.location.hash = '#/login';
+                } else setUser(value);
+              }}
+            />
+          </fieldset>
         ) : user.role === 'ADMIN' && adminManagementTab(path) ? (
-          <Administration user={user} path={path} onExpired={profileExpired} />
+          <fieldset disabled={demoEnabled} className="contents">
+            <Administration
+              user={user}
+              path={path}
+              onExpired={profileExpired}
+            />
+          </fieldset>
         ) : user.role === 'ADMIN' && path === '#/admin/catalogo' ? (
-          <Catalog user={user} onExpired={profileExpired} />
+          <fieldset disabled={demoEnabled} className="contents">
+            <Catalog user={user} onExpired={profileExpired} />
+          </fieldset>
         ) : (user.role === 'ADMIN' && path === '#/admin/chamados') ||
           (user.role === 'TECHNICIAN' &&
             technicianTriageQueue(path) === 'ALL') ? (
           <TicketOverview
             user={user}
+            demoEnabled={demoEnabled}
             admin={user.role === 'ADMIN'}
             onExpired={profileExpired}
           />
@@ -298,7 +318,8 @@ export function AuthEntry() {
   return (
     <RealLogin
       key={path}
-      register={path === '#/register'}
+      demoEnabled={demoEnabled}
+      register={!demoEnabled && path === '#/register'}
       message={message}
       notice={notice}
       onRegistered={() => {

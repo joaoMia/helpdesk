@@ -9,6 +9,26 @@ const schema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: z.url().optional(),
+  DIRECT_DATABASE_URL: z.url().optional(),
+  DEMO_MODE: z.enum(['true', 'false']).default('false'),
+  DEMO_REQUESTER_ID: z.uuid().optional(),
+  DEMO_TECHNICIAN_ID: z.uuid().optional(),
+  DEMO_ADMIN_ID: z.uuid().optional(),
+  DEMO_SESSION_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(300)
+    .max(7200)
+    .default(7200),
+  DEMO_DAILY_LIMIT_SCALE: z.coerce.number().min(0.1).max(2).default(1),
+  DEMO_STORAGE_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1048576)
+    .max(104857600)
+    .default(52428800),
+  ATTACHMENT_STORAGE: z.enum(['local', 'blob']).default('local'),
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
   TEST_DATABASE_URL: z.url().optional(),
   ATTACHMENT_MAX_BYTES: z.coerce
     .number()
@@ -32,6 +52,36 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
     ];
     throw new Error(`Configuração de ambiente inválida: ${fields.join(', ')}.`);
   }
+  if (
+    result.data.DEMO_MODE === 'true' &&
+    (!result.data.DEMO_REQUESTER_ID ||
+      !result.data.DEMO_TECHNICIAN_ID ||
+      !result.data.DEMO_ADMIN_ID ||
+      new Set([
+        result.data.DEMO_REQUESTER_ID,
+        result.data.DEMO_TECHNICIAN_ID,
+        result.data.DEMO_ADMIN_ID,
+      ]).size !== 3)
+  )
+    throw new Error('Identidades demonstrativas ausentes ou repetidas.');
+  if (
+    input.VERCEL === '1' &&
+    (result.data.NODE_ENV !== 'production' ||
+      result.data.ATTACHMENT_STORAGE !== 'blob')
+  )
+    throw new Error(
+      'Hospedagem exige produção e anexos em armazenamento privado persistente.',
+    );
+  if (
+    result.data.ATTACHMENT_STORAGE === 'blob' &&
+    !result.data.BLOB_READ_WRITE_TOKEN
+  )
+    throw new Error('Token do armazenamento privado ausente.');
+  if (
+    result.data.DEMO_MODE === 'true' &&
+    result.data.ATTACHMENT_MAX_BYTES > 3 * 1024 * 1024
+  )
+    throw new Error('Demonstração exige limite máximo de 3 MB por anexo.');
   return result.data;
 }
 
