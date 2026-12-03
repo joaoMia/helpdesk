@@ -60,40 +60,45 @@ function deliveryMock() {
   return { prepare, events };
 }
 describe('DEV-005.1 provisionamento automático real', () => {
-  it('grava os quatro acessos com ACL real e persiste somente hashes Argon2id', async () => {
-    fixture = path.join(
-      fileURLToPath(new URL('../../../../.local/', import.meta.url)),
-      `dev0051-acl-${randomUUID().replaceAll('-', '')}`,
-    );
-    const result = await provisionAutomatically(database.db, (entries) =>
-      prepareProtectedCredentials(entries, fixture),
-    );
-    const bytes = readFileSync(result.path);
-    try {
-      const contents = bytes.toString('utf8');
-      const passwords = [
-        ...contents.matchAll(/Senha provisoria: ([A-Za-z0-9_-]{32})/g),
-      ].map((m) => m[1]!);
-      expect(passwords).toHaveLength(4);
-      expect(new Set(passwords).size).toBe(4);
-      for (const [index, identity] of automaticIdentities.entries()) {
-        const user = await database.db.user.findUniqueOrThrow({
-          where: { email: identity.email },
-        });
-        expect(user.name).toBe(identity.name);
-        expect(user.role).toBe(provisioningSlots[index]!.role);
-        expect(user.isActive && user.mustChangePassword).toBe(true);
-        expect(user.passwordHash.startsWith('$argon2id$')).toBe(true);
-        expect(await argon2.verify(user.passwordHash, passwords[index]!)).toBe(
-          true,
-        );
+  // O helper de ACL invoca PowerShell e só é suportado no host Windows.
+  const itWithWindowsAcl = process.platform === 'win32' ? it : it.skip;
+  itWithWindowsAcl(
+    'grava os quatro acessos com ACL real e persiste somente hashes Argon2id',
+    async () => {
+      fixture = path.join(
+        fileURLToPath(new URL('../../../../.local/', import.meta.url)),
+        `dev0051-acl-${randomUUID().replaceAll('-', '')}`,
+      );
+      const result = await provisionAutomatically(database.db, (entries) =>
+        prepareProtectedCredentials(entries, fixture),
+      );
+      const bytes = readFileSync(result.path);
+      try {
+        const contents = bytes.toString('utf8');
+        const passwords = [
+          ...contents.matchAll(/Senha provisoria: ([A-Za-z0-9_-]{32})/g),
+        ].map((m) => m[1]!);
+        expect(passwords).toHaveLength(4);
+        expect(new Set(passwords).size).toBe(4);
+        for (const [index, identity] of automaticIdentities.entries()) {
+          const user = await database.db.user.findUniqueOrThrow({
+            where: { email: identity.email },
+          });
+          expect(user.name).toBe(identity.name);
+          expect(user.role).toBe(provisioningSlots[index]!.role);
+          expect(user.isActive && user.mustChangePassword).toBe(true);
+          expect(user.passwordHash.startsWith('$argon2id$')).toBe(true);
+          expect(
+            await argon2.verify(user.passwordHash, passwords[index]!),
+          ).toBe(true);
+        }
+        expect(result.summary.every((r) => r.state === 'created')).toBe(true);
+        expect(!JSON.stringify(result).includes(passwords[0]!)).toBe(true);
+      } finally {
+        bytes.fill(0);
       }
-      expect(result.summary.every((r) => r.state === 'created')).toBe(true);
-      expect(!JSON.stringify(result).includes(passwords[0]!)).toBe(true);
-    } finally {
-      bytes.fill(0);
-    }
-  });
+    },
+  );
   it('falha de ACL/arquivo impede todos os INSERTs', async () => {
     await expect(
       provisionAutomatically(database.db, async () => {
@@ -166,27 +171,30 @@ describe('DEV-005.1 provisionamento automático real', () => {
     expect([...first.events, ...second.events]).toEqual(['ready', 'commit']);
     expect(await database.db.user.count()).toBe(4);
   });
-  it('arquivo existente recusa criação sem alterar arquivo ou banco', async () => {
-    fixture = path.join(
-      fileURLToPath(new URL('../../../../.local/', import.meta.url)),
-      `dev0051-acl-${randomUUID().replaceAll('-', '')}`,
-    );
-    const { automaticPlan } =
-      await import('../../src/modules/provisioning/automatic-provisioning.js');
-    const existing = await prepareProtectedCredentials(
-      automaticPlan(),
-      fixture,
-    );
-    await existing.finish('commit');
-    const original = readFileSync(existing.path);
-    await expect(
-      provisionAutomatically(database.db, (entries) =>
-        prepareProtectedCredentials(entries, fixture),
-      ),
-    ).rejects.toMatchObject({ code: 'PROTECTED_DELIVERY' });
-    expect(existsSync(existing.path)).toBe(true);
-    expect(readFileSync(existing.path).equals(original)).toBe(true);
-    expect(await database.db.user.count()).toBe(0);
-    original.fill(0);
-  });
+  itWithWindowsAcl(
+    'arquivo existente recusa criação sem alterar arquivo ou banco',
+    async () => {
+      fixture = path.join(
+        fileURLToPath(new URL('../../../../.local/', import.meta.url)),
+        `dev0051-acl-${randomUUID().replaceAll('-', '')}`,
+      );
+      const { automaticPlan } =
+        await import('../../src/modules/provisioning/automatic-provisioning.js');
+      const existing = await prepareProtectedCredentials(
+        automaticPlan(),
+        fixture,
+      );
+      await existing.finish('commit');
+      const original = readFileSync(existing.path);
+      await expect(
+        provisionAutomatically(database.db, (entries) =>
+          prepareProtectedCredentials(entries, fixture),
+        ),
+      ).rejects.toMatchObject({ code: 'PROTECTED_DELIVERY' });
+      expect(existsSync(existing.path)).toBe(true);
+      expect(readFileSync(existing.path).equals(original)).toBe(true);
+      expect(await database.db.user.count()).toBe(0);
+      original.fill(0);
+    },
+  );
 });

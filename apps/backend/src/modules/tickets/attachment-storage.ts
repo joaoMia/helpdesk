@@ -13,6 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
+import { put, get, del } from '@vercel/blob';
+import { loadEnvironment } from '../../config/env.js';
 import { ApplicationError } from '../../shared/errors.js';
 import {
   attachmentMimeByExtension,
@@ -196,7 +198,17 @@ function csvWidth(text: string, separator: string) {
 export class AttachmentStorage {
   private ready?: Promise<void>;
   readonly root: string;
-  constructor(testRoot?: string, scope: 'tickets' | 'projects' = 'tickets') {
+  private readonly blob: boolean;
+  private readonly blobToken: string | undefined;
+  constructor(
+    testRoot?: string,
+    private readonly scope: 'tickets' | 'projects' = 'tickets',
+  ) {
+    const env = loadEnvironment();
+    this.blob = !testRoot && env.ATTACHMENT_STORAGE === 'blob';
+    this.blobToken = env.BLOB_READ_WRITE_TOKEN;
+    if (this.blob && !this.blobToken)
+      throw new Error('Token do armazenamento privado ausente.');
     this.root =
       testRoot ??
       path.join(
@@ -259,10 +271,18 @@ export class AttachmentStorage {
   async put(bytes: Buffer) {
     const key = randomUUID() + '.bin';
     try {
-      await writeFile(await this.location(key), bytes, {
-        flag: 'wx',
-        mode: 0o600,
-      });
+      if (this.blob) {
+        await put(`${this.scope}/${key}`, bytes, {
+          access: 'private',
+          contentType: 'application/octet-stream',
+          addRandomSuffix: false,
+          token: this.blobToken,
+        });
+      } else
+        await writeFile(await this.location(key), bytes, {
+          flag: 'wx',
+          mode: 0o600,
+        });
     } catch {
       throw new ApplicationError(
         'UPLOAD_UNAVAILABLE',
@@ -273,6 +293,22 @@ export class AttachmentStorage {
     return { key, sha256: createHash('sha256').update(bytes).digest('hex') };
   }
   async get(key: string, hash: string) {
+    if (this.blob) {
+      if (!/^[a-f0-9-]{36}\.bin$/.test(key))
+        throw new Error('Identificador de arquivo inválido.');
+      const result = await get(`${this.scope}/${key}`, {
+        access: 'private',
+        token: this.blobToken,
+      });
+      if (!result || result.statusCode !== 200 || !result.stream)
+        throw new Error('Arquivo indisponível.');
+      const bytes = Buffer.from(
+        await new Response(result.stream).arrayBuffer(),
+      );
+      if (createHash('sha256').update(bytes).digest('hex') !== hash)
+        throw new Error('Arquivo indisponível.');
+      return bytes;
+    }
     const file = await this.location(key);
     if (!(await lstat(file)).isFile() || (await lstat(file)).isSymbolicLink())
       throw new Error('Arquivo indisponível.');
@@ -282,11 +318,19 @@ export class AttachmentStorage {
     return b;
   }
   async removeOwn(key: string) {
+    if (this.blob) {
+      if (!/^[a-f0-9-]{36}\.bin$/.test(key))
+        throw new Error('Identificador de arquivo inválido.');
+      await del(`${this.scope}/${key}`, { token: this.blobToken });
+      return;
+    }
     await unlink(await this.location(key)).catch((e: NodeJS.ErrnoException) => {
       if (e.code !== 'ENOENT') throw e;
     });
   }
   async cleanOrphans(referenced: ReadonlySet<string>) {
+    if (this.blob)
+      throw new Error('Limpeza de Blob requer procedimento específico.');
     await (this.ready ??= this.init());
     let removed = 0;
     for (const key of await readdir(this.root)) {

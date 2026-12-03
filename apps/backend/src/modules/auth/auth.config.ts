@@ -55,5 +55,17 @@ export function authConfig(input: Record<string, unknown>, mode: string) {
 export type AuthConfig = ReturnType<typeof authConfig>;
 export function loadAuthConfig() {
   const env = loadEnvironment();
-  return authConfig(env, env.NODE_ENV);
+  const deploymentOrigin =
+    process.env.VERCEL === '1' && process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : undefined;
+  return authConfig(
+    {
+      ...env,
+      AUTH_ORIGINS: [env.AUTH_ORIGINS, deploymentOrigin]
+        .filter(Boolean)
+        .join(','),
+    },
+    env.NODE_ENV,
+  );
 }

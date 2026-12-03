@@ -1,5 +1,5 @@
 import { it, expect, jest } from '@jest/globals';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { d, account, mutate, origin } from './lifecycle-fixture.js';
 
 it('novo chamado com calendário prévio mede abertura, pendência, solução efetiva e encerramento separadamente', async () => {
@@ -187,6 +187,9 @@ it('novo chamado com calendário prévio mede abertura, pendência, solução ef
     });
     expect(pending.startsAt.toISOString()).toBe('2026-11-09T13:00:00.000Z');
     expect(pending.endsAt?.toISOString()).toBe('2026-11-09T14:00:00.000Z');
+    mkdirSync(new URL('../../../../.local/evolucao/', import.meta.url), {
+      recursive: true,
+    });
     writeFileSync(
       new URL(
         '../../../../.local/evolucao/sla-validacao-nov06.json',

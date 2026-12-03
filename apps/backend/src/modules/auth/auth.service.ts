@@ -12,6 +12,7 @@ import { ApplicationError, databaseErrorCode } from '../../shared/errors.js';
 import type { AuthConfig } from './auth.config.js';
 import { AuthRepository } from './auth.repository.js';
 import { Passwords, hashPassword } from './password.js';
+import { loadEnvironment } from '../../config/env.js';
 
 export const refreshHash = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -51,6 +52,12 @@ export class AuthService {
     });
   }
   async register(payload: unknown) {
+    if (loadEnvironment().DEMO_MODE === 'true')
+      throw new ApplicationError(
+        'DEMO_RESTRICTED',
+        403,
+        'Cadastro indisponível neste ambiente demonstrativo.',
+      );
     const parsed = registerSchema.safeParse(payload);
     if (!parsed.success)
       throw new ApplicationError(
@@ -88,6 +95,15 @@ export class AuthService {
       .sign(this.config.jwtKey);
   }
   async login(payload: unknown) {
+    if (
+      loadEnvironment().DEMO_MODE === 'true' &&
+      !(await this.repo.consumeDemoLogin())
+    )
+      throw new ApplicationError(
+        'DEMO_LIMIT',
+        429,
+        'Limite de acessos demonstrativos atingido. Tente novamente mais tarde.',
+      );
     const parsed = loginSchema.safeParse(payload);
     if (!parsed.success) throw invalidLogin();
     const user = await this.repo.findByEmail(parsed.data.email);
@@ -96,9 +112,62 @@ export class AuthService {
       parsed.data.password,
     );
     if (!valid || !user?.isActive) throw invalidLogin();
+    const demo = loadEnvironment();
+    const demoIdentity =
+      demo.DEMO_MODE === 'true' &&
+      [
+        demo.DEMO_REQUESTER_ID,
+        demo.DEMO_TECHNICIAN_ID,
+        demo.DEMO_ADMIN_ID,
+      ].includes(user.id);
     const sessionId = randomUUID(),
       refreshToken = `${sessionId}.${randomBytes(32).toString('base64url')}`;
-    const expiresAt = new Date(Date.now() + this.config.refreshSeconds * 1000);
+    const expiresAt = new Date(
+      Date.now() +
+        (demoIdentity
+          ? demo.DEMO_SESSION_SECONDS
+          : this.config.refreshSeconds) *
+          1000,
+    );
+    const current = await this.repo.createSession(
+      user.id,
+      user.passwordHash,
+      user.email,
+      sessionId,
+      refreshHash(refreshToken),
+      expiresAt,
+    );
+    if (!current) throw invalidLogin();
+    return {
+      user: this.public(current),
+      accessToken: await this.signAccess(current.id, sessionId),
+      refreshToken,
+      expiresAt,
+    };
+  }
+  async demoLogin(role: unknown) {
+    const env = loadEnvironment();
+    if (env.DEMO_MODE !== 'true')
+      throw new ApplicationError('NOT_FOUND', 404, 'Recurso não encontrado.');
+    if (!(await this.repo.consumeDemoLogin()))
+      throw new ApplicationError(
+        'DEMO_LIMIT',
+        429,
+        'Limite de acessos demonstrativos atingido. Tente novamente mais tarde.',
+      );
+    const ids = {
+      REQUESTER: env.DEMO_REQUESTER_ID,
+      TECHNICIAN: env.DEMO_TECHNICIAN_ID,
+      ADMIN: env.DEMO_ADMIN_ID,
+    };
+    if (typeof role !== 'string' || !Object.hasOwn(ids, role))
+      throw invalidLogin();
+    const user = await this.repo.findUser(ids[role as keyof typeof ids]!);
+    if (!user?.isActive || user.role !== role || user.mustChangePassword)
+      throw invalidLogin();
+    const sessionId = randomUUID();
+    const refreshToken = `${sessionId}.${randomBytes(32).toString('base64url')}`;
+    const expiresAt = new Date(Date.now() + env.DEMO_SESSION_SECONDS * 1000);
     const current = await this.repo.createSession(
       user.id,
       user.passwordHash,
@@ -176,6 +245,20 @@ export class AuthService {
       await this.repo.logout(refreshHash(token), new Date());
   }
   async changePassword(identity: Identity, payload: unknown) {
+    const env = loadEnvironment();
+    if (
+      env.DEMO_MODE === 'true' &&
+      [
+        env.DEMO_REQUESTER_ID,
+        env.DEMO_TECHNICIAN_ID,
+        env.DEMO_ADMIN_ID,
+      ].includes(identity.user.id)
+    )
+      throw new ApplicationError(
+        'DEMO_RESTRICTED',
+        403,
+        'A credencial demonstrativa não pode ser alterada.',
+      );
     const parsed = changePasswordSchema.safeParse(payload);
     if (!parsed.success)
       throw new ApplicationError(

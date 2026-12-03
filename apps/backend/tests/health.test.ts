@@ -54,4 +54,25 @@ describe('fundação da API em ESM', () => {
       expect((error as Error).message).not.toContain(value);
     }
   });
+
+  it('recusa implantação sem Blob privado e limite seguro de anexos', () => {
+    expect(() =>
+      parseEnvironment({ VERCEL: '1', NODE_ENV: 'production' }),
+    ).toThrow('Hospedagem exige produção');
+    expect(() =>
+      parseEnvironment({
+        VERCEL: '1',
+        NODE_ENV: 'production',
+        ATTACHMENT_STORAGE: 'blob',
+      }),
+    ).toThrow('Token do armazenamento privado ausente');
+    expect(() =>
+      parseEnvironment({
+        DEMO_MODE: 'true',
+        DEMO_REQUESTER_ID: 'de000000-0000-4000-8000-000000000001',
+        DEMO_TECHNICIAN_ID: 'de000000-0000-4000-8000-000000000002',
+        DEMO_ADMIN_ID: 'de000000-0000-4000-8000-000000000003',
+      }),
+    ).toThrow('limite máximo de 3 MB');
+  });
 });

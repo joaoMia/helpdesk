@@ -311,6 +311,23 @@ export function createAuthClient(
     }
   }
   return {
+    async conversationRevision(
+      id: string,
+      resource: 'tickets' | 'projects' = 'tickets',
+    ) {
+      const result = await ticketGet(
+        '/' + encodeURIComponent(id) + '/conversation/revision',
+        resource,
+      );
+      return String(result.revision);
+    },
+    async demoEnabled() {
+      const response = await get('/demo-config');
+      return Boolean((await decode(response)).enabled);
+    },
+    async demoLogin(role: 'REQUESTER' | 'TECHNICIAN' | 'ADMIN') {
+      return publicUserSchema.parse((await mutate('/demo', { role })).user);
+    },
     async uploadProjectOpeningFile(
       input: { categoryId: string; versionId: string; fieldKey: string },
       file: File,

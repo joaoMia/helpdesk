@@ -4,6 +4,17 @@ export type AuthDatabase = PrismaClient;
 export type AuthUser = Prisma.UserGetPayload<Record<string, never>>;
 export class AuthRepository {
   constructor(private readonly db: AuthDatabase) {}
+  async consumeDemoLogin() {
+    const windowStart = new Date();
+    windowStart.setUTCHours(0, 0, 0, 0);
+    return (
+      (await this.db
+        .$executeRaw`INSERT INTO demo_usage (scope,bucket,window_start,used)
+      VALUES ('global','demo-login',${windowStart},1)
+      ON CONFLICT (scope,bucket,window_start) DO UPDATE SET used=demo_usage.used+1
+      WHERE demo_usage.used < 1000`) === 1
+    );
+  }
   findUser(id: string) {
     return this.db.user.findUnique({ where: { id } });
   }

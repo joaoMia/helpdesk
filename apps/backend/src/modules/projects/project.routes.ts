@@ -48,6 +48,17 @@ export function projectRoutes(auth: AuthRuntime, service: ProjectService) {
     projectConversationStream(auth, conversationService),
   );
   router.get(
+    '/:id/conversation/revision',
+    ...guard.permission('projects.conversation'),
+    async (req, res) =>
+      res.json({
+        revision: await conversationService.revision(
+          auth.http.identity(req),
+          req.params.id,
+        ),
+      }),
+  );
+  router.get(
     '/:id/conversation',
     ...guard.permission('projects.conversation'),
     conversation.read,

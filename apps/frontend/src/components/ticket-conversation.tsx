@@ -119,13 +119,15 @@ export function TicketConversation({
       scopeLost = false,
       source: EventSource | undefined,
       retry: ReturnType<typeof setTimeout> | undefined,
+      polling: ReturnType<typeof setTimeout> | undefined,
       reading = false,
       queued = false;
-    const sync = async () => {
-      if (disposed || scopeLost) return;
+    let lastSnapshot = '';
+    const sync = async (): Promise<boolean> => {
+      if (disposed || scopeLost) return false;
       if (reading) {
         queued = true;
-        return;
+        return false;
       }
       reading = true;
       try {
@@ -136,13 +138,20 @@ export function TicketConversation({
           messages.push(...next.comments);
           if (!next.comments.length) break;
         }
-        if (disposed) return;
+        if (disposed) return false;
         first = { ...first, comments: mergeMessages(messages) };
-        setData(first);
+        const snapshot = JSON.stringify(first);
+        if (snapshot !== lastSnapshot) {
+          lastSnapshot = snapshot;
+          setData(first);
+          callbacks.current.onChanged();
+        }
+        if (hostedPolling) setConnected(true);
         setSyncError('');
-        callbacks.current.onChanged();
+        return true;
       } catch (e) {
         if (!disposed) {
+          if (hostedPolling) setConnected(false);
           if (e instanceof AuthError && e.status === 401)
             callbacks.current.onExpired();
           else {
@@ -161,6 +170,7 @@ export function TicketConversation({
             );
           }
         }
+        return false;
       } finally {
         reading = false;
         if (!disposed) {
@@ -173,6 +183,48 @@ export function TicketConversation({
       }
     };
     refresh.current = () => void sync();
+    const hostedPolling = import.meta.env.VITE_CONVERSATION_MODE === 'poll';
+    const configured = Number(
+      import.meta.env.VITE_CONVERSATION_POLL_MS || 15000,
+    );
+    const interval = Number.isFinite(configured)
+      ? Math.max(5000, Math.min(60000, configured))
+      : 15000;
+    let failures = 0;
+    let lastRevision: string | undefined;
+    let checking = false;
+    const poll = async () => {
+      if (disposed || scopeLost || checking) return;
+      checking = true;
+      try {
+        if (document.visibilityState === 'visible' && !reading) {
+          try {
+            const revision = await authClient.conversationRevision(
+              id,
+              resource === 'tickets' ? 'tickets' : 'projects',
+            );
+            if (revision !== lastRevision) {
+              if (await sync()) lastRevision = revision;
+              else failures = Math.min(failures + 1, 3);
+            } else failures = 0;
+          } catch (error) {
+            if (error instanceof AuthError && [401, 403].includes(error.status))
+              callbacks.current.onExpired();
+            failures = Math.min(failures + 1, 3);
+          }
+        }
+      } finally {
+        checking = false;
+        if (!disposed && !scopeLost)
+          polling = setTimeout(poll, interval * 2 ** failures);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && hostedPolling) {
+        clearTimeout(polling);
+        void poll();
+      }
+    };
     const open = () => {
       if (disposed || scopeLost) return;
       source = new EventSource(authClient.conversationStreamUrl(id, resource), {
@@ -217,12 +269,17 @@ export function TicketConversation({
       source.onerror = reconnect;
     };
     void sync();
-    if (typeof EventSource !== 'undefined') open();
+    if (hostedPolling) {
+      polling = setTimeout(poll, interval);
+      document.addEventListener('visibilitychange', onVisibility);
+    } else if (typeof EventSource !== 'undefined') open();
     return () => {
       disposed = true;
       active.current = false;
       source?.close();
       clearTimeout(retry);
+      clearTimeout(polling);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (!sending.current && messageRequest.current) {
         void discardDrafts(id, messageRequest.current.attachmentIds, resource);
         messageRequest.current = null;
