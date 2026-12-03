@@ -2,7 +2,9 @@
 
 **Chamados de suporte de TI e acompanhamento de projetos em uma plataforma responsiva.**
 
-O HelpDesk é um projeto de portfólio para organizar solicitações de suporte de TI, a operação dos serviços e o acompanhamento de projetos. Ele foi preparado para desenvolvimento e validação em ambiente local; implantação em produção e integrações externas estão fora do escopo documentado.
+O HelpDesk é um projeto de portfólio para organizar solicitações de suporte de TI, a operação dos serviços e o acompanhamento de projetos. O ambiente local continua disponível para desenvolvimento e validação; a demonstração pública está sendo preparada separadamente.
+
+A implantação demonstrativa em Vercel Hobby, Neon Free e Blob privado está em preparação. Consulte o [guia de implantação](docs/deploy-vercel-neon.md); a URL pública será acrescentada somente após validação online.
 
 ## Em funcionamento
 
@@ -23,7 +25,7 @@ Veja a [galeria completa de capturas](docs/screenshots/README.md) com o acompanh
 | Chamados             | Formulários de abertura, catálogo de serviços, triagem, prioridade, atribuição, atendimento, períodos de pendência, solução, conversas e histórico de auditoria. |
 | Operação de serviços | Formulários de serviço versionados, expedientes, políticas operacionais e cálculo de tempo útil dos chamados.                                                    |
 | Projetos             | Solicitações, atribuição, planos versionados, etapas e atividades, progresso calculado, conversas e workflow auditável. O progresso de um projeto não é um SLA.  |
-| Comunicação          | Conversas persistidas com atualização em tempo real por SSE e anexos privados com acesso autorizado.                                                             |
+| Comunicação          | Conversas persistidas, com SSE local e polling na hospedagem, e anexos privados com acesso autorizado.                                                           |
 | Dashboards           | Visões operacionais restritas ao escopo de cada perfil: REQUESTER, TECHNICIAN e ADMIN.                                                                           |
 | Administração        | Usuários, empresas, cadastro de técnicos, catálogo, formulários, expedientes e políticas operacionais.                                                           |
 
@@ -42,7 +44,7 @@ O servidor aplica as permissões e verifica a quem pertence cada recurso; os con
 ```mermaid
 flowchart LR
     U[Usuários] --> W[Aplicação web React]
-    W <-->|HTTP e SSE| A[API Express]
+    W <-->|HTTP e SSE local ou polling hospedado| A[API Express]
     A --> D[(PostgreSQL)]
     A --> F[Armazenamento privado de anexos]
     C[Contratos Zod compartilhados] -.-> W
