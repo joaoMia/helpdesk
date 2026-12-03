@@ -6,6 +6,6 @@
   "outputDirectory": "apps/frontend/dist",
   "functions": { "api/index.ts": { "maxDuration": 30 } },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/index?route=:path*" }
+    { "source": "/api/:route*", "destination": "/api/index?route=:route*" }
   ]
 }

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { afterAll, expect, it } from '@jest/globals';
 import request from 'supertest';
 
@@ -37,16 +38,24 @@ it('exporta Express sem abrir listener e preserva a rota da API', async () => {
 }, 30000);
 
 it('remove a query pré-processada da Vercel antes de entregar a requisição ao Express', async () => {
+  const deployment = JSON.parse(
+    readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8'),
+  ) as { rewrites: { source: string; destination: string }[] };
+  expect(deployment.rewrites).toContainEqual({
+    source: '/api/:route*',
+    destination: '/api/index?route=:route*',
+  });
   const { default: handler } = await import('../src/vercel-handler.js');
   const response = await request(
     (req: IncomingMessage, res: ServerResponse) => {
       (req as typeof req & { query?: unknown }).query = {
         route: 'health',
-        unexpected: 'value',
+        page: '2',
       };
       handler(req, res);
       expect(Object.hasOwn(req, 'query')).toBe(false);
+      expect(req.url).toBe('/health?page=2');
     },
-  ).get('/api/index?route=health');
+  ).get('/api/index?route=health&route=health&page=2');
   expect(response.status).toBe(200);
 }, 30000);
