@@ -2,9 +2,11 @@
 
 **Chamados de suporte de TI e acompanhamento de projetos em uma plataforma responsiva.**
 
-O HelpDesk é um projeto de portfólio para organizar solicitações de suporte de TI, a operação dos serviços e o acompanhamento de projetos. O ambiente local continua disponível para desenvolvimento e validação; a demonstração pública está sendo preparada separadamente.
+O HelpDesk é um projeto de portfólio para organizar solicitações de suporte de TI, a operação dos serviços e o acompanhamento de projetos. O ambiente local continua disponível para desenvolvimento e validação.
 
-A implantação demonstrativa em Vercel Hobby, Neon Free e Blob privado está em preparação. Consulte o [guia de implantação](docs/deploy-vercel-neon.md); a URL pública será acrescentada somente após validação online.
+**[Acessar a demonstração pública](https://helpdesk-joaomia.vercel.app)**. Na página de login, escolha **Solicitante**, **Técnico** ou **Administrador**; não é necessário cadastrar conta. O ambiente usa dados fictícios e compartilhados entre visitantes, que podem ser alterados ou restaurados. Use somente informações fictícias.
+
+A demonstração usa Vercel Hobby (frontend React/Vite e API Express na mesma origem), Neon Free (PostgreSQL) e Vercel Blob privado para anexos. As conversas são atualizadas por polling, com intervalo inicial de 15 segundos. Há limites de uso e algumas alterações administrativas são bloqueadas para preservar o ambiente. Consulte o [guia de implantação e manutenção](docs/deploy-vercel-neon.md).
 
 ## Em funcionamento
 
