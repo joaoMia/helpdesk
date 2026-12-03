@@ -36,3 +36,5 @@ backups/
 uploads/
 playwright-report/
 test-results/
+
+.vercel/
