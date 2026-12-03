@@ -15,5 +15,7 @@ export default function handler(
   }
   incoming.searchParams.delete('route');
   request.url = '/' + route + incoming.search;
+  // Vercel supplies an own `query` property, which would mask Express's parser.
+  delete (request as IncomingMessage & { query?: unknown }).query;
   app(request, response);
 }

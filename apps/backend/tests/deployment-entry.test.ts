@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterAll, expect, it } from '@jest/globals';
 import request from 'supertest';
 
@@ -33,4 +34,19 @@ it('exporta Express sem abrir listener e preserva a rota da API', async () => {
   expect(response.status).toBe(200);
   expect(response.body).toEqual({ status: 'ok', service: 'helpdesk-api' });
   await request(handler).get('/api/index?route=../auth').expect(404);
+}, 30000);
+
+it('remove a query pré-processada da Vercel antes de entregar a requisição ao Express', async () => {
+  const { default: handler } = await import('../src/vercel-handler.js');
+  const response = await request(
+    (req: IncomingMessage, res: ServerResponse) => {
+      (req as typeof req & { query?: unknown }).query = {
+        route: 'health',
+        unexpected: 'value',
+      };
+      handler(req, res);
+      expect(Object.hasOwn(req, 'query')).toBe(false);
+    },
+  ).get('/api/index?route=health');
+  expect(response.status).toBe(200);
 }, 30000);
