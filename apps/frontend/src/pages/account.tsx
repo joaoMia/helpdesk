@@ -72,7 +72,9 @@ export function Account({
       id="authenticated-content"
       tabIndex={-1}
       className={
-        fixedDetail ? 'ticket-detail-content' : 'page-content space-y-6'
+        fixedDetail
+          ? `ticket-detail-content${demoEnabled ? ' ticket-detail-content-with-notice' : ''}`
+          : 'page-content space-y-6'
       }
     >
       {demoEnabled && (

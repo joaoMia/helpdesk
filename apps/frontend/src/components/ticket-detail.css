@@ -24,6 +24,15 @@ html:has(.ticket-detail-shell) {
     max(0.875rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
 }
+.ticket-detail-content-with-notice {
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ticket-detail-content-with-notice > .info-note {
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
 .ticket-detail,
 .ticket-detail-conversation,
 .ticket-detail-conversation > .panel,
